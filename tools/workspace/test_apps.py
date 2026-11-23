@@ -1,5 +1,6 @@
 """Run repository-owned regressions inside each independent product resource root."""
 import argparse, os, pathlib, re, subprocess, sys, json
+from run_godot import new_log_dir
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 SUITES={
 'asset_viewer':['unit/selftest_asset_audit_catalog.gd','integration/selftest_asset_viewer.gd'],
@@ -36,7 +37,8 @@ def prepare(app, case):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--godot',required=True);p.add_argument('--app',choices=['all',*SUITES],default='all');p.add_argument('--case');a=p.parse_args()
-    failures=[]; results=[]; logs=ROOT/'tmp/directory-regressions';logs.mkdir(parents=True,exist_ok=True)
+    failures=[]; results=[]; logs=new_log_dir('test','directory-regressions')
+    print('Godot logs:', logs, flush=True)
     for app in SUITES if a.app=='all' else [a.app]:
         for case in [a.case] if a.case else SUITES[app]:
             prepare(app,case);log=logs/(app+'-'+pathlib.Path(case).stem+'.log')

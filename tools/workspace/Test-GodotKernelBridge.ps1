@@ -17,6 +17,10 @@ if (-not (Test-Path $godotPackages)) {
     throw "Godot .NET package directory not found: $godotPackages"
 }
 
+$logRoot = python (Join-Path $PSScriptRoot "run_godot.py") new-test-dir kernel-bridge-validation
+if ($LASTEXITCODE -ne 0) { throw "Could not create the Godot log directory" }
+Write-Output "Godot logs: $logRoot"
+
 Push-Location $repositoryRoot
 try {
     & (Join-Path $PSScriptRoot "Test-RtsKernel.ps1") -Configuration $Configuration
@@ -48,8 +52,6 @@ try {
         throw "Game package sync failed"
     }
 
-    $logRoot = Join-Path $repositoryRoot "tmp/kernel-bridge-validation"
-    New-Item -ItemType Directory -Force -Path $logRoot | Out-Null
     $scriptErrors = 'SCRIPT ERROR|Parse Error|Failed to load script|Failed loading resource|Can.t load dependency'
 
     # Godot may write non-fatal ERROR lines to stderr (e.g. external text editor).

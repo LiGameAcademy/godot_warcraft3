@@ -4,9 +4,10 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "../.."))
-& (Join-Path $PSScriptRoot "Sync-Packages.ps1") -App $App
-$logRoot = Join-Path $repoRoot "tmp/app-validation"
-New-Item -ItemType Directory -Force -Path $logRoot | Out-Null
+$logRoot = python (Join-Path $PSScriptRoot "run_godot.py") new-test-dir app-validation
+if ($LASTEXITCODE -ne 0) { throw "Could not create the Godot log directory" }
+Write-Output "Godot logs: $logRoot"
+& (Join-Path $PSScriptRoot "Sync-Packages.ps1") -App $App | Tee-Object -FilePath (Join-Path $logRoot "sync.log")
 $selected = if ($App -eq "all") { @("game", "map_editor", "asset_viewer") } else { @($App) }
 foreach ($name in $selected) {
     $appRoot = Join-Path $repoRoot "apps/$name"
