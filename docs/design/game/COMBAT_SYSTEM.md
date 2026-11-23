@@ -1,5 +1,9 @@
 # 战斗系统：攻击管线 · 伤害公式 · 开发路线
 
+## Echo Isles 首版结算与英雄回归
+
+实际命中由规则管线计算，表现读取伤害、死亡及投射物事件。检查生命归零后只产生一次死亡结算，移除控制并让旧目标失效。正常清野覆盖英雄经验和学习技能，正常阵亡覆盖死亡登记和祭坛付费复活。最后一栋存活建筑被摧毁时由 `GameSession` 锁存结果。同一结算快照两方均无建筑时由规则夹具验证平局。联机由房主发布结果。[首版对局](GAMEPLAY_VERTICAL.md) · [复测步骤](../../test-cases/MELEE_ACCEPTANCE.md)
+
 > 状态：**C0–C3 已接线**（DamagePipeline 骰×表×护甲；Death → Decay Flesh 停留后移除尸体；离场不可选）  
 > 相关：[GAMEPLAY_VERTICAL.md](GAMEPLAY_VERTICAL.md) · [ROADMAP.md](ROADMAP.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [WORLD_MEMBERSHIP.md](../../architecture/WORLD_MEMBERSHIP.md) · [TREE_INTERACT.md](TREE_INTERACT.md) · **[UNIT_AI.md](UNIT_AI.md)**（单位级 AI，非 AI 玩家） · [WEAPON_MISSILE_FX.md](../presentation/WEAPON_MISSILE_FX.md)（飞弹 Present / PE2 / Ribbon）  
 > 竖切进度：F0–F6 ✅ → C0–C3 战斗 ✅ → F8–F9 顶盾 ✅ → **单位 AI（野怪对抗）** → F10 技能  

@@ -1,5 +1,11 @@
 # present/ — 表现层（Presentation）
 
+## Echo Isles 首版表现检查
+
+完整制作和验收标准见 [Echo Isles 美学规范](EI_VISUAL_STANDARD.md)。
+
+使用现有导入的地图、模型、动画与图标，按 [玩家资源导入](../asset-convert/PLAYER_SOURCE_IMPORT.md) 校验本机缓存。默认镜头检查农民、步兵、大法师的轮廓与动作，双方同型单位有可辨认的队伍色和选中反馈。检查主城、农场、兵营、祭坛的轮廓与占地，合法/非法预览、施工、完工和被毁可从画面区分。站立、移动、命中、死亡与复活消费规则结果。截图记录地图与构建身份，关键模型缺失或占位单列失败。[HUD 检查](../game/HUD.md)
+
 > **角色**：present 层把 `MapBuildContext` 里的 Logic 结果（heightfield / ramp /
 > cliff / water / doodad / unit）渲染成 Godot 3D 场景。**禁止读 ctx 之外的源**——
 > Logic 拆给 Logic，Present 只消费。

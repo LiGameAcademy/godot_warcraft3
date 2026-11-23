@@ -1,5 +1,9 @@
 # EI 1v1 MVP：当前目标与验收
 
+## 当前项目复测导航
+
+Echo Isles 首版为人族镜像 PvE 与双机 LAN PvP。当前开发范围见 [正常对局](../design/game/GAMEPLAY_VERTICAL.md)，项目内验证见 [人族对战用例](../test-cases/MELEE_ACCEPTANCE.md)、[自动测试索引](../tests/README.md) 和 [LAN 契约](../architecture/LAN_MATCH.md)。以下十系统表是早期验收范围，供专项回归查阅。
+
 日期：2026-09-13。依据用户最新目标，本文件取代此前“完整四族、编辑器、战役”作为当前交付范围。旧路线图保留为历史背景。本文件是验收约定，未勾选的项目不代表完成。
 
 ## 交付目标

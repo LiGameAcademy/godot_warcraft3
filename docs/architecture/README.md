@@ -4,6 +4,8 @@
 
 ## 文件
 
+Echo Isles 首版见 [开发规范](EI_DEVELOPMENT_STANDARD.md) 和 [LAN 契约](LAN_MATCH.md)。
+
 | 文件 | 内容 |
 |------|------|
 | [GAMEPLAY_MODULE_BOUNDARIES.md](GAMEPLAY_MODULE_BOUNDARIES.md) | 玩法系统划分、状态所有权、编队/AI 层级与跨模块接口 |

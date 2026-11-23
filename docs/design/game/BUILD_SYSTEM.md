@@ -1,5 +1,9 @@
 # 建造系统：四族非对称 · 数据驱动设计
 
+## Echo Isles 首版边界
+
+首版只验人族农场、兵营和祭坛的开工链。预览提供合法性提示，实际下单仍校验归属、工人可用、占地和资源。失败保持库存、订单与占位。成功一次扣费并登记施工状态，完工发布可用建筑；取消按现有规则退款和释放占位，销毁走死亡清理。退款实际比例以当前定义与实现为准，测试记录取消前后库存、占位与人口。未完工的存活工地纳入清场统计。[首版对局](GAMEPLAY_VERTICAL.md) · [复测步骤](../../test-cases/MELEE_ACCEPTANCE.md)
+
 > 状态：**人族竖切可玩**（F2-A～F2-D + F2-C 多工加速已接线；兽/灵/亡 Strategy 仍为 stub）  
 > 相关：[GAMEPLAY_VERTICAL.md](GAMEPLAY_VERTICAL.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [LAYERED_ARCHITECTURE.md](../../architecture/LAYERED_ARCHITECTURE.md)  
 > 分支：`feature/building-system`  

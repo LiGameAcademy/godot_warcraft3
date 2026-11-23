@@ -1,5 +1,9 @@
 # 人族电脑对手机制（PlayerAI · 1v1）
 
+## Echo Isles 首版对手
+
+经营入口为 `packages/gameplay/features/ai/logic/player_economy_ai.gd`，负责农民、供给、兵营、祭坛与常规训练。军队入口 `player_army_ai.gd` 根据观察回调判断近基地威胁和敌方建筑目标，通过 `CommandRouter` 发出移动、攻移等命令。单机 AI 从同一开局模板出发，费用、人口和训练由共享规则裁定。当前历史自然对局使用开发期全图观察，公平迷雾和难度分级待确定。验收记录从正常初值到自产部队打出最后一击的同局证据。[复测步骤](../../test-cases/MELEE_ACCEPTANCE.md)
+
 2026-09-13。对应 [实施计划 A0–A4](../../roadmap/ITEMS_AND_MELEE_AI_PLAN.md)。
 
 ## 1. 范围与边界

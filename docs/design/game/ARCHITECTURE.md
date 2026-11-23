@@ -1,5 +1,18 @@
 # 游戏层架构设计
 
+## Echo Isles 首版装配与权威
+
+当前 F5 由 `apps/game/boot.tscn` 进入资源检查和加载，随后装配 `scenes/game_main.tscn`。旧路径与原型阶段见下文。局内装配在 `apps/game/app/`，操作和表现位于 `apps/game/client/`，规则和共用定义位于 `packages/`。从共享源码修改并运行工作区同步。模式入口、LAN 命令门和远端投影待接入。
+
+| 状态 | 写入边界 | 读取或消费 |
+| --- | --- | --- |
+| 槽位、库存、人口与结果 | `GameSession` 持有会话与 `PlayerStock`，各领域提交交易。会话开局完成后启用清场并锁存一次结果。 | 生产、建造、AI、HUD；LAN 房主发布按槽位读取的状态。 |
+| 建造、训练与集结 | Build、Production、TrainQueue 和 BuildingRally 按职责写入。 | 建筑表现、命令面板、复制投影。 |
+| 订单、位置、生命与死亡 | CommandRouter 接入订单，移动与战斗沿现有规则推进，UnitLife 与 DeathService 处理生命和死亡。 | 选择、视觉表现和只读复制投影。 |
+| 选中、相机、HUD、动画 | 各端本地表现层。 | 本地用户。场景通过显式配置与信号协作。 |
+
+沿用 [状态所有者表](../../architecture/STATE_OWNERS.md)。扩展使用显式类型、每局独占的可变状态和可复用场景的同名入口脚本。保留既有引用和调参，验证新旧写入入口不会并行提交。复测包括解析、实例化、资源 A/B 隔离与无 HUD 的规则断言。每个自有代码文件修改前后检查 500 行上限。[LAN 契约](../../architecture/LAN_MATCH.md)
+
 > 状态：**设计文档**（`feature/game-scene-echoisles`）。实现顺序以 [ROADMAP.md](ROADMAP.md) 为准。  
 > 原则：游戏是 **Application 层**，消费 `scripts/map/*`；不污染 Editor；触发器是可插拔运行时，不是开局阻塞项。  
 > 最后更新：2026-08-03

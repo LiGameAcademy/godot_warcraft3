@@ -1,5 +1,9 @@
 # 游戏场景（Gameplay）
 
+## Echo Isles 首版入口
+
+[正常对局与内容](GAMEPLAY_VERTICAL.md) · [PvE 对手](MELEE_AI.md) · [对局装配](ARCHITECTURE.md) · [LAN 契约](../../architecture/LAN_MATCH.md) · [HUD](HUD.md) · [美学规范](../presentation/EI_VISUAL_STANDARD.md) · [开发规范](../../architecture/EI_DEVELOPMENT_STANDARD.md) · [项目复测](../../test-cases/MELEE_ACCEPTANCE.md)
+
 > 与地图编辑器（`editor/`）对称的**运行时**入口：加载已解析地图、跑对战规则、将来接 WE 触发器。  
 > 默认开发地图：**Echo Isles**（`res://assets/map-parsed/echoisles`）  
 > 最后更新：2026-09-05  
