@@ -35,6 +35,8 @@ var _camera: Camera3D = null
 var _camera_rig: Node3D = null
 ## 本地玩家（预留友军高亮等；点色一律走队伍色表）
 var _local_player: int = 0
+var _fog_cells: PackedByteArray
+var _fog_texture: ImageTexture
 var _catalog: Wc3IdCatalog = null
 var _viewport_quad: PackedVector2Array = PackedVector2Array()
 var _icon_gold: Texture2D = null
@@ -166,8 +168,36 @@ func _drawn_rect() -> Rect2:
 
 
 func _on_overlay_draw() -> void:
+	var vision: MatchVision = MatchVision.of(self)
+	if vision != null:
+		_draw_fog(vision)
 	_draw_unit_markers()
 	_overlay.draw_camera(_viewport_quad)
+
+
+func _draw_fog(vision: MatchVision) -> void:
+	var rect: Rect2 = _drawn_rect()
+	var grid: Vector2i = vision.grid_size
+	var cells: PackedByteArray = vision.cells_for(_local_player)
+	if _fog_texture == null or cells != _fog_cells:
+		_fog_cells = cells.duplicate()
+		var pixels: PackedByteArray = PackedByteArray()
+		pixels.resize(cells.size() * 4)
+		for i: int in range(cells.size()):
+			pixels[i * 4 + 3] = 255 if cells[i] == 0 else (140 if cells[i] == 1 else 0)
+		var image: Image = Image.create_from_data(grid.x, grid.y, false, Image.FORMAT_RGBA8, pixels)
+		image.flip_y()
+		if _fog_texture == null:
+			_fog_texture = ImageTexture.create_from_image(image)
+		else:
+			_fog_texture.update(image)
+	_overlay.draw_texture_rect(_fog_texture, rect, false)
+	if _hf == null:
+		return
+	for memory: Dictionary in vision.memory_for(_local_player).values():
+		var position: Vector3 = Wc3Coords.wc3_to_godot(Vector3(memory.position.x, memory.position.y, 0.0))
+		var uv: Vector2 = MapMinimapUtils.world_to_minimap_uv(position, _hf)
+		_overlay.draw_marker(uv, null, _dot_color(memory.type, memory.owner).darkened(0.45), Vector2.ONE * DOT_BLDG * 2.0)
 
 
 func _draw_unit_markers() -> void:
@@ -178,6 +208,9 @@ func _draw_unit_markers() -> void:
 		if not (c is Node3D) or not is_instance_valid(c):
 			continue
 		var n := c as Node3D
+		var vision: MatchVision = MatchVision.of(self)
+		if vision != null and not vision.sees_entity(_local_player, n):
+			continue
 		if not WorldMembership.is_in_world(n):
 			continue
 		if not n.has_meta("unit_data"):

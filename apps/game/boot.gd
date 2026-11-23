@@ -13,9 +13,12 @@ extends Node
 const SourceImport: GDScript = preload("res://app/game_source_import.gd")
 const Preferences: GDScript = preload("res://app/asset_import_preferences.gd")
 const AssetImport: GDScript = preload("res://app/game_asset_import.gd")
+const EchoIslesOpening = preload("res://app/match/echo_isles_opening.gd")
+const MatchModeMenu = preload("res://client/match/match_mode_menu.gd")
 
 const GAME_MAIN_PATH: String = "res://scenes/game_main.tscn"
 const LOADING_SCREEN_PATH: String = "res://scenes/game_loading_screen.tscn"
+const MODE_MENU: PackedScene = preload("res://client/match/match_mode_menu.tscn")
 
 ## Async loading 超时（msec）。
 const ASYNC_LOAD_TIMEOUT_MSEC: int = 180000
@@ -40,17 +43,56 @@ func _start() -> void:
 		wizard.cache_root = Preferences.cache_path(args)
 		wizard.ready_to_play.connect(func() -> void:
 			wizard.queue_free()
-			if "--smoke-test" in args:
-				_smoke_start.call_deferred()
-			else:
-				_async_start.call_deferred())
+			_after_assets.call_deferred(), CONNECT_ONE_SHOT)
 		get_tree().root.add_child(wizard)
 		get_tree().current_scene = wizard
 		return
-	if "--smoke-test" in args:
+	_after_assets()
+
+
+func _after_assets() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if OS.is_debug_build() and ("--lan-dev-host" in args or "--lan-dev-join" in args):
+		var lan: Node = load("res://app/match/lan_move_lab.tscn").instantiate()
+		get_tree().root.add_child(lan)
+		get_tree().current_scene = lan
+		queue_free()
+	elif "--smoke-test" in args:
 		_smoke_start()
-		return
-	_async_start()
+	elif "--asset-review" in args or "--capture-game" in args:
+		_async_start(false)
+	else:
+		_show_mode_menu()
+
+
+func _show_mode_menu(opening_failed: bool = false) -> void:
+	var menu: MatchModeMenu = MODE_MENU.instantiate() as MatchModeMenu
+	menu.pve_requested.connect(func(swap_starts: bool) -> void:
+		menu.queue_free()
+		_async_start.call_deferred(swap_starts), CONNECT_ONE_SHOT)
+	menu.lan_requested.connect(func(host: bool, address: String, port: int, swap_starts: bool) -> void:
+		if menu.visible:
+			menu.hide()
+			_start_lan.call_deferred(menu, host, address, port, swap_starts))
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
+	if opening_failed:
+		menu.show_opening_error()
+
+
+func _start_lan(menu: MatchModeMenu, host: bool, address: String, port: int, swap_starts: bool) -> void:
+	const LanSession = preload("res://app/match/lan_move_lab.gd")
+	var packed: PackedScene = load("res://app/match/lan_move_lab.tscn") as PackedScene
+	var lan: LanSession = packed.instantiate() as LanSession
+	lan.configure_menu(host, address, port, swap_starts)
+	lan.return_requested.connect(func() -> void:
+		# The next room needs this same root path for its multiplayer RPCs.
+		get_tree().root.remove_child(lan)
+		lan.queue_free()
+		menu.show()
+		get_tree().current_scene = menu, CONNECT_ONE_SHOT)
+	get_tree().root.add_child(lan)
+	get_tree().current_scene = lan
 
 
 ## --smoke-test：跳过 loading，经 Facade 配置并等待 session。
@@ -61,8 +103,7 @@ func _smoke_start() -> void:
 		get_tree().quit(1)
 		return
 	var scene: GameMain = packed.instantiate() as GameMain
-	# spawn_opponent_base 必须在 add_child → _boot_scene 之前写入。
-	scene.configure_match({"spawn_opponent_base": true})
+	scene.configure_echo_isles(EchoIslesOpening.new(), 0, true)
 	get_tree().root.add_child(scene)
 	get_tree().current_scene = scene
 
@@ -84,7 +125,7 @@ func _smoke_start() -> void:
 
 
 ## 正常启动：Loading View + GameMain Facade。
-func _async_start() -> void:
+func _async_start(swap_starts: bool) -> void:
 	var loading_packed: PackedScene = ResourceLoader.load(LOADING_SCREEN_PATH) as PackedScene
 	if not is_instance_valid(loading_packed):
 		push_error("boot: 加载 game_loading_screen.tscn 失败")
@@ -136,6 +177,7 @@ func _async_start() -> void:
 		get_tree().quit(1)
 		return
 	var scene: GameMain = main_packed.instantiate() as GameMain
+	scene.configure_echo_isles(EchoIslesOpening.new(swap_starts), 0, true)
 	# 先订 Facade 信号，再 wire（wire 末尾可能立刻 emit 初始进度 / 已就绪）。
 	scene.preparation_progress.connect(
 		func(stage: String, p: float) -> void:
@@ -158,6 +200,11 @@ func _async_start() -> void:
 	if not is_instance_valid(scene) or not scene.is_session_ready():
 		push_error("boot: GameDirector session_ready 超时")
 		get_tree().quit(1)
+		return
+	if not scene.has_playable_match():
+		scene.queue_free()
+		loading.queue_free()
+		_show_mode_menu(true)
 		return
 
 	while is_instance_valid(loading):

@@ -253,8 +253,10 @@ func _on_projectile_resolved(result: Dictionary) -> void:
 
 
 func _on_damage_applied_present(result: Dictionary) -> void:
-	DamageFloatText.spawn(result.get("target") as Node3D, result)
 	var victim: Node3D = result.get("target") as Node3D
+	var vision: MatchVision = MatchVision.of(self)
+	if vision == null or (is_instance_valid(victim) and vision.sees_entity(vision.local_slot, victim)):
+		DamageFloatText.spawn(victim, result)
 	var ai: UnitAI = UnitAI.of(victim)
 	if ai != null:
 		ai.notify_damaged(result)
@@ -291,7 +293,7 @@ func on_unit_dying(unit: Node3D) -> void:
 	else:
 		var tree: SceneTree = get_tree()
 		if tree != null:
-			SceneDelay.create_timer(self, Unit.CORPSE_LINGER_SEC).timeout.connect(
+			SceneDelay.create_timer(unit, Unit.CORPSE_LINGER_SEC).timeout.connect(
 				on_corpse_expired.bind(unit)
 			)
 		else:
@@ -327,7 +329,7 @@ func on_corpse_expired(unit: Node3D) -> void:
 		return
 	var d: Dictionary = unit.get_meta("unit_data", {})
 	var cn: int = int(d.get("creationNumber", -1))
-	if _map_root != null and cn >= 0 and _map_root.remove_unit_instance(cn):
+	if _map_root != null and cn >= 0 and _map_root.find_unit_node(cn) == unit and _map_root.remove_unit_instance(cn):
 		return
 	unit.queue_free()
 

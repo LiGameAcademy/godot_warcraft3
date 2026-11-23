@@ -24,6 +24,10 @@ static func runtime_bundle() -> String:
 
 static func save(cache: String, source: String, runtime: String, path: String = FILE) -> Error:
 	var config: ConfigFile = read(path)
+	if config.get_value("paths", "cache", "") == cache \
+			and config.get_value("paths", "source", "") == source \
+			and config.get_value("paths", "runtime", "") == runtime:
+		return OK
 	config.set_value("paths", "cache", cache)
 	config.set_value("paths", "source", source)
 	config.set_value("paths", "runtime", runtime)

@@ -114,7 +114,7 @@ func toggle_perf_overlay() -> void:
 	if _game_hud != null and _game_hud.has_method("set_status"):
 		_game_hud.call(
 			"set_status",
-			"性能叠层：%s（F3）" % ("开" if _perf_overlay.is_overlay_enabled() else "关")
+			"详细性能：%s（F3）" % ("开" if _perf_overlay.is_overlay_enabled() else "关")
 		)
 
 

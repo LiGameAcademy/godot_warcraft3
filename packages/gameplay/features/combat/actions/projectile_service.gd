@@ -130,13 +130,13 @@ func tick(delta: float) -> void:
 			_resolve_flight(f)
 			_flights.remove_at(i)
 			continue
-		var target: Node3D = f.get("target") as Node3D
-		if target == null or not is_instance_valid(target):
+		if not is_instance_valid(f.get("target")):
 			f["visual_only"] = true
 			_resolve_flight(f)
 			_flights.remove_at(i)
 			continue
-		var impact_z := float(f.get("impact_z", CombatQuery.impact_z_wc3(f.get("attacker") as Node)))
+		var target: Node3D = f["target"] as Node3D
+		var impact_z: float = float(f["impact_z"])
 		var to_full := Wc3Coords.godot_to_wc3(target.global_position)
 		var to_wc3 := Vector3(to_full.x, to_full.y, to_full.z + impact_z)
 		f["to_wc3"] = to_wc3
@@ -178,19 +178,10 @@ func _remove_flight(id: int) -> void:
 func _resolve_flight(f: Dictionary) -> void:
 	f["alive"] = false
 	var visual_only := bool(f.get("visual_only", false))
-	var attacker: Node3D = f.get("attacker") as Node3D
-	var target: Node3D = f.get("target") as Node3D
-	if visual_only or pipeline == null:
-		projectile_resolved.emit(
-			{"ok": false, "visual_only": true, "id": int(f.get("id", -1)), "attacker": attacker, "target": target}
-		)
-		return
-	if (
-		attacker == null
-		or target == null
-		or not is_instance_valid(attacker)
-		or not is_instance_valid(target)
-	):
+	# A released Object cannot be cast, even when the flight only retires its visual.
+	var attacker: Node3D = f["attacker"] as Node3D if is_instance_valid(f["attacker"]) else null
+	var target: Node3D = f["target"] as Node3D if is_instance_valid(f["target"]) else null
+	if visual_only or pipeline == null or attacker == null or target == null:
 		projectile_resolved.emit(
 			{"ok": false, "visual_only": true, "id": int(f.get("id", -1)), "attacker": attacker, "target": target}
 		)

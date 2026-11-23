@@ -6,6 +6,7 @@ extends Node
 ## 不持有 GameDirector 类型。
 
 const PlayerEconomyAIScript = preload("res://packages/gameplay/features/ai/logic/player_economy_ai.gd")
+const EchoIslesMapRoot = preload("res://app/match/echo_isles_map_root.gd")
 const PlayerArmyAIScript = preload("res://packages/gameplay/features/ai/logic/player_army_ai.gd")
 
 var _host_parent: Node
@@ -100,6 +101,7 @@ func setup(local_player: int, enable_army: bool = false) -> Node:
 			commands.production_queue_ready.connect(_wire_train_queue)
 
 		economy = PlayerEconomyAIScript.new()
+		economy.tier_one_only = _map_root is EchoIslesMapRoot
 		economy.name = "OpponentEconomy"
 		economy.configure(commands, unit_layer, _tree_registry, owner_id)
 		if _stock_for_owner.is_valid():
@@ -122,12 +124,14 @@ func _ensure_army(commands: CommandRouter, unit_layer: Node, owner_id: int) -> v
 		_host_parent.add_child(army)
 	army.router = commands
 	army.unit_host = unit_layer
+	army.scout_position = _session.scout_position
+	army.scout_path = _path_query
 	army.observe_enemies = Callable(self, "observe_enemies").bind(owner_id)
 	# ItemsModule 可能晚于首次挂接；每次 setup 刷新引用。
 	army.item_service = _item_service
 
 
-## 当前开发对局全图可见；后续战争迷雾只替换此观察接口。
+## Supplies the army with the enemy entities visible to its own seat.
 func observe_enemies(owner_id: int) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	if _map_root == null:
@@ -135,9 +139,10 @@ func observe_enemies(owner_id: int) -> Array[Node3D]:
 	var layer: Node = _map_root.get_unit_layer()
 	if layer == null:
 		return out
+	var vision: MatchVision = MatchVision.of(layer)
 	for unit in layer.get_children():
 		if unit is Node3D and CombatQuery.is_alive_in_world(unit):
 			var other := CombatQuery.owner_of(unit)
-			if other != owner_id and not CombatQuery.is_neutral_owner(other):
+			if other != owner_id and not CombatQuery.is_neutral_owner(other) and (vision == null or vision.sees_entity(owner_id, unit)):
 				out.append(unit)
 	return out

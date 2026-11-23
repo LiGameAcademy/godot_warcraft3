@@ -2,6 +2,9 @@ extends Control
 
 signal ready_to_play()
 
+const READER_RETRY_MS: int = 100
+const READER_WAIT_MS: int = 3000
+
 const Preferences: GDScript = preload("res://app/asset_import_preferences.gd")
 const Validation: GDScript = preload("res://app/asset_cache_validation.gd")
 const Guard: GDScript = preload("res://app/asset_import_guard.gd")
@@ -69,20 +72,25 @@ func _check_cache() -> void:
 	play_button.disabled = true
 	cache_info.text = "缓存：" + ProjectSettings.globalize_path(cache_root)
 	_set_paths_editable(false)
-	if Guard.register_reader(cache_root) != OK:
-		status.text = "缓存正被其他进程使用，请关闭后重启。"
+	start_button.disabled = true
+	var error: Error = await _register_cache_reader()
+	if error != OK:
+		if error == ERR_BUSY:
+			status.text = "缓存仍被占用，稍后点击“检查此缓存”重试。"
+		else:
+			status.text = "无法登记缓存读者：" + error_string(error)
 		start_button.disabled = true
 		_set_paths_editable(true)
 		return
 	checking_cache = true
-	status.text = "正在后台校验资源缓存…"
+	status.text = "正在读取缓存索引。随后会校验地图资源和场景。"
 	start_button.disabled = true
 	cancel_button.disabled = false
 	cancel_button.text = "取消校验"
 	_cache_validation = Validation.new(cache_validation_workers)
 	_cache_importer = TaskImport.new()
 	_cache_thread = Thread.new()
-	var error: Error = _cache_thread.start(_cache_importer.validate_cache.bind(cache_root, request_resource, _cache_validation))
+	error = _cache_thread.start(_cache_importer.validate_cache.bind(cache_root, request_resource, _cache_validation))
 	if error == OK:
 		return
 	checking_cache = false
@@ -91,6 +99,19 @@ func _check_cache() -> void:
 	cancel_button.disabled = true
 	start_button.disabled = false
 	status.text = "请选择经典《魔兽争霸3》安装目录（包含 MPQ 文件）。"
+
+## Other readers briefly hold the same lock while publishing their process identity.
+func _register_cache_reader() -> Error:
+	var error: Error = Guard.register_reader(cache_root)
+	if error != ERR_BUSY:
+		return error
+	var started: int = Time.get_ticks_msec()
+	print("CACHE_READER_BUSY pid=", OS.get_process_id())
+	while error == ERR_BUSY and Time.get_ticks_msec() - started < READER_WAIT_MS:
+		await get_tree().create_timer(READER_RETRY_MS / 1000.0, true, false, true).timeout
+		error = Guard.register_reader(cache_root)
+	print("CACHE_READER_RETRY_END pid=", OS.get_process_id(), " result=", error_string(error), " waited_ms=", Time.get_ticks_msec() - started)
+	return error
 
 func _process(_delta: float) -> void:
 	if checking_cache:
@@ -103,12 +124,21 @@ func _process(_delta: float) -> void:
 		cancel_button.disabled = true
 		progress.indeterminate = false
 		_cache_thread = null
-		if valid and not _cache_validation.snapshot().cancelled:
+		var measured: Dictionary = _cache_validation.snapshot()
+		if valid and not measured.cancelled:
 			var installed: Dictionary = _cache_importer.restore_validated_cache()
 			if installed.ok:
 				_resume.call_deferred()
 				return
-		status.text = "已取消缓存校验，可以重新导入。" if _cache_validation.snapshot().cancelled else "缓存缺失或损坏，请选择原版目录重新导入。"
+			status.text = str(installed.diagnostics[0].message)
+		elif measured.cancelled:
+			status.text = "已取消缓存校验，可以重新检查或导入。"
+		elif measured.failed:
+			status.text = "缓存文件校验失败，可重新检查或导入。\n" + str(measured.error_path)
+		else:
+			status.text = "找不到与当前版本匹配的缓存索引。请检查缓存与运行时目录，或重新导入。"
+		if not measured.cancelled:
+			push_warning("Asset preparation: " + status.text)
 		start_button.disabled = false
 		_cache_importer = null
 	if job != null:
@@ -176,7 +206,9 @@ func _on_finished(result: Dictionary) -> void:
 		directory.editable = true
 
 func _resume() -> void:
-	Preferences.save(cache_root, directory.text.strip_edges(), Preferences.runtime_bundle())
+	var save_error: Error = Preferences.save(cache_root, directory.text.strip_edges(), Preferences.runtime_bundle())
+	if save_error != OK:
+		push_warning("Could not remember asset paths: " + error_string(save_error))
 	print("ASSET_CACHE_READY ", ProjectSettings.globalize_path(cache_root), " request=", request_resource)
 	ready_to_play.emit()
 
@@ -193,7 +225,7 @@ func _show_cache_progress() -> void:
 		return
 	_next_cache_update_msec = Time.get_ticks_msec() + 100
 	var measured: Dictionary = _cache_validation.snapshot()
-	if measured.cancelled:
+	if measured.cancelled or measured.stage == "preparing":
 		return
 	var stage: String = "场景" if measured.stage == "scenes" else "地图资源"
 	var total: int = int(measured.total)

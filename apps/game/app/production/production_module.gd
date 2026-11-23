@@ -145,7 +145,7 @@ func _on_training_completed(unit_id: String, site: Vector2, owner_id: int, queue
 			ok = bool(_apply_building_upgrade.call(building, unit_id))
 		if ok:
 			building_upgraded.emit(building, unit_id, owner_id)
-			feedback.emit("升本完成：%s" % TechPresence.display_name(unit_id))
+			_emit_owner_feedback(owner_id, "升本完成：%s" % TechPresence.display_name(unit_id))
 		else:
 			var stock := _stock_for_owner(owner_id)
 			if stock != null:
@@ -155,7 +155,7 @@ func _on_training_completed(unit_id: String, site: Vector2, owner_id: int, queue
 					stock.add_gold(gold)
 				if lumber > 0:
 					stock.add_lumber(lumber)
-			feedback.emit("升本失败：%s" % unit_id)
+			_emit_owner_feedback(owner_id, "升本失败：%s" % unit_id)
 		queue_changed.emit(queue)
 		return
 	if TechPresence.is_upgrade_id(unit_id):
@@ -167,7 +167,7 @@ func _on_training_completed(unit_id: String, site: Vector2, owner_id: int, queue
 			else:
 				stock.grant_upgrade(unit_id)
 		research_completed.emit(unit_id, owner_id)
-		feedback.emit("研究完成：%s" % TechPresence.display_name(unit_id))
+		_emit_owner_feedback(owner_id, "研究完成：%s" % TechPresence.display_name(unit_id))
 		queue_changed.emit(queue)
 		return
 	var unit: Node3D = _spawn_unit.call(unit_id, site, owner_id, building) if _spawn_unit.is_valid() else null
@@ -179,14 +179,14 @@ func _on_training_completed(unit_id: String, site: Vector2, owner_id: int, queue
 			var food := BuildingCatalog.get_food_used(unit_id)
 			if food > 0:
 				stock.add_food_used(-food)
-		feedback.emit("训练完成但刷出失败：%s" % unit_id)
+		_emit_owner_feedback(owner_id, "训练完成但刷出失败：%s" % unit_id)
 		queue_changed.emit(queue)
 		return
 	if bool(completed.get("is_revive", false)):
 		apply_revived_hero_state(unit, completed)
-		feedback.emit("复活完成：%s · Lv%d" % [unit_id, int(completed.get("revive_level", 1))])
+		_emit_owner_feedback(owner_id, "复活完成：%s · Lv%d" % [unit_id, int(completed.get("revive_level", 1))])
 	else:
-		feedback.emit("训练完成：%s" % unit_id)
+		_emit_owner_feedback(owner_id, "训练完成：%s" % unit_id)
 	queue_changed.emit(queue)
 
 func _restore_dead(entry: Dictionary) -> void:
@@ -210,8 +210,14 @@ func _on_training_cancelled(unit_id: String, gold: int, lumber: int, food: int, 
 	var kind := "研究" if TechPresence.is_upgrade_id(unit_id) else "训练"
 	if bool(cancelled.get("is_building_upgrade", false)):
 		kind = "升本"
-	feedback.emit("取消%s：%s（退 %d金 %d木）" % [kind, TechPresence.display_name(unit_id), gold, lumber])
+	_emit_owner_feedback(owner_id, "取消%s：%s（退 %d金 %d木）" % [kind, TechPresence.display_name(unit_id), gold, lumber])
 	queue_changed.emit(queue)
+
+func _emit_owner_feedback(owner_id: int, message: String) -> void:
+	var vision: MatchVision = MatchVision.of(self)
+	if vision == null or owner_id == vision.local_slot:
+		feedback.emit(message)
+
 
 func apply_revived_hero_state(unit: Node3D, completed: Dictionary) -> void:
 	if unit == null or completed.is_empty():

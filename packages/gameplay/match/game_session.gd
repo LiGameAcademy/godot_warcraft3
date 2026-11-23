@@ -8,8 +8,11 @@ const VictoryRules = preload("res://packages/gameplay/match/rules/melee_victory_
 ## 对局会话态：地图、本地玩家、各族玩家库存。权威在此，Present/HUD 只读。
 
 var map_dir: String = ""
+var scout_position: Vector2 = Vector2.INF
 var local_player: int = 0
 var local_race: String = "human"
+## Map start marker owners in slot 0/1 order. Unset for legacy preview games.
+var start_marker_owners: Vector2i = Vector2i(-1, -1)
 ## owner_id → PlayerStock 实例
 var stocks: Dictionary = {}
 ## 对局模式规则（近战首英雄免费、开局库存等）；空则用默认 MeleeGameMode。

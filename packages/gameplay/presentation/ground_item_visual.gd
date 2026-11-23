@@ -36,6 +36,9 @@ static func pick_at(host: Node, camera: Camera3D, screen: Vector2) -> GroundItem
 	for child in host.get_children():
 		if not child is GroundItem or child.claimed or camera.is_position_behind(child.global_position):
 			continue
+		var vision: MatchVision = MatchVision.of(host)
+		if vision != null and not vision.sees_point(vision.local_slot, Wc3Coords.godot_to_wc3_xy(child.global_position)):
+			continue
 		var foot: Vector2 = camera.unproject_position(child.global_position)
 		var center: Vector2 = camera.unproject_position(child.global_position + Vector3.UP * 0.4)
 		var score := minf(foot.distance_to(screen), center.distance_to(screen))

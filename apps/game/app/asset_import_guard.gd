@@ -5,14 +5,7 @@ var _token: String = ""
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and not _token.is_empty():
-		# The instance can no longer dispatch methods during RefCounted teardown.
-		var directory: String = _root.path_join(".import-lock")
-		var filename: String = directory.path_join("owner.json")
-		if FileAccess.file_exists(filename):
-			var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(filename))
-			if value is Dictionary and value.get("token") == _token:
-				DirAccess.remove_absolute(filename)
-				DirAccess.remove_absolute(directory)
+		_release_owned(_root, _token)
 
 func acquire(cache_root: String, check_readers: bool = true) -> Error:
 	_root = ProjectSettings.globalize_path(cache_root).simplify_path()
@@ -26,19 +19,21 @@ func acquire(cache_root: String, check_readers: bool = true) -> Error:
 	if error != OK:
 		var owner: Dictionary = _read(directory.path_join("owner.json"))
 		var pid: int = int(owner.get("pid", 0))
-		var children_alive: bool = false
-		for child: Variant in owner.get("children", []):
-			if child is Dictionary:
-				children_alive = children_alive or _is_running(int(child.get("pid", 0)), str(child.get("birth", "")))
-			else:
-				children_alive = children_alive or _is_running(int(child))
-		if pid <= 0 or _is_running(pid, str(owner.get("birth", ""))) or children_alive:
-			return ERR_BUSY
-		# Serialize takeover of this exact dead generation. A stale observer must
-		# not rename a newer writer's directory after the first recovery finishes.
 		var previous_token: String = str(owner.get("token", ""))
 		if previous_token.is_empty():
 			return ERR_BUSY
+		# A completed owner may still be alive if Windows held its metadata open.
+		var released: bool = _read(directory.path_join("released.json")).get("token", "") == previous_token
+		if not released:
+			if pid <= 0 or _is_running(pid, str(owner.get("birth", ""))):
+				return ERR_BUSY
+			for child: Variant in owner.get("children", []):
+				if child is Dictionary:
+					if _is_running(int(child.get("pid", 0)), str(child.get("birth", ""))):
+						return ERR_BUSY
+				elif _is_running(int(child)):
+					return ERR_BUSY
+		# Only the claimant for this exact token can retire the old generation.
 		var takeover: String = _root.path_join(".takeover-" + previous_token.sha256_text())
 		if DirAccess.make_dir_absolute(takeover) != OK:
 			return ERR_BUSY
@@ -47,7 +42,11 @@ func acquire(cache_root: String, check_readers: bool = true) -> Error:
 		if _read(directory.path_join("owner.json")).get("token") == previous_token:
 			recovered = DirAccess.rename_absolute(directory, stale)
 			if recovered == OK:
+				if released:
+					_clean_retired(stale)
 				recovered = DirAccess.make_dir_absolute(directory)
+			elif released:
+				recovered = ERR_BUSY
 		DirAccess.remove_absolute(takeover)
 		if recovered != OK:
 			return ERR_BUSY
@@ -84,11 +83,31 @@ func track_child(pid: int) -> void:
 func release() -> void:
 	if _token.is_empty():
 		return
-	var directory: String = _root.path_join(".import-lock")
-	if _read(directory.path_join("owner.json")).get("token") == _token:
-		DirAccess.remove_absolute(directory.path_join("owner.json"))
-		DirAccess.remove_absolute(directory)
+	_release_owned(_root, _token)
 	_token = ""
+
+## Retire the whole generation before cleaning its metadata so a successor owns its own directory.
+static func _release_owned(root: String, token: String) -> void:
+	var directory: String = root.path_join(".import-lock")
+	if _read(directory.path_join("owner.json")).get("token", "") != token:
+		return
+	var retired: String = root.path_join(".retired-lock-" + token.sha256_text())
+	if DirAccess.rename_absolute(directory, retired) == OK:
+		_clean_retired(retired)
+		return
+	# A held Windows read handle can prevent both rename and delete. Publish
+	# completion last and never touch this generation again after publishing.
+	if not _write(directory.path_join("released.json"), {"token": token}):
+		push_error("Cannot record release of cache lock: " + directory)
+
+static func _clean_retired(directory: String) -> void:
+	for filename: String in ["owner.json", "released.json"]:
+		var path: String = directory.path_join(filename)
+		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+			push_warning("Cannot clean retired cache lock metadata: " + path)
+			return
+	if DirAccess.remove_absolute(directory) != OK:
+		push_warning("Cannot clean retired cache lock directory: " + directory)
 
 static func register_reader(cache_root: String) -> Error:
 	var guard: RefCounted = load("res://app/asset_import_guard.gd").new()

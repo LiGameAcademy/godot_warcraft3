@@ -17,7 +17,7 @@ func begin(ground: GroundItem, nav: UnitNavigator, queue_order: UnitOrder) -> bo
 	navigator = nav
 	order = queue_order
 	elapsed = 0.0
-	if not is_instance_valid(target) or target.claimed or nav == null:
+	if not is_instance_valid(target) or target.claimed or nav == null or not MatchVision.can_target(get_parent(), target):
 		return false
 	nav.stop()
 	var xy := Wc3Coords.godot_to_wc3_xy((get_parent() as Node3D).global_position)
@@ -37,6 +37,9 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(target) or target.claimed:
 		_finish("道具已被拾取")
+		return
+	if not MatchVision.can_target(unit, target):
+		_finish("道具已离开视野")
 		return
 	elapsed += delta
 	var dist := Wc3Coords.godot_to_wc3_xy(unit.global_position).distance_to(Wc3Coords.godot_to_wc3_xy(target.global_position))

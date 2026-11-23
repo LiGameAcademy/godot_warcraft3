@@ -36,9 +36,7 @@ func shutdown() -> void:
 		var hc := ref.get_ref() as HarvestController
 		if not is_instance_valid(hc):
 			continue
-		hc.carry_changed.disconnect(_on_carry_changed)
-		hc.deposited.disconnect(_on_deposited)
-		hc.state_changed.disconnect(_on_state_changed)
+		_unwire_feedback(hc)
 		hc.abort()
 		hc.configure(Callable(), Callable(), Callable(), Callable(), Callable(), Callable())
 	for ref: WeakRef in _mines.values():
@@ -194,16 +192,30 @@ func _on_gold_mine_collapse_finished(mine: Node3D) -> void:
 func _wire_signals(hc: HarvestController) -> void:
 	if hc == null:
 		return
-	if not hc.carry_changed.is_connected(_on_carry_changed):
-		hc.carry_changed.connect(_on_carry_changed)
-	if not hc.deposited.is_connected(_on_deposited):
-		hc.deposited.connect(_on_deposited)
-	if not hc.state_changed.is_connected(_on_state_changed):
-		hc.state_changed.connect(_on_state_changed)
+	var vision: MatchVision = MatchVision.of(self)
+	var player_feedback: bool = vision == null or CombatQuery.owner_of(hc.get_parent()) == vision.local_slot
+	if player_feedback:
+		if not hc.carry_changed.is_connected(_on_carry_changed):
+			hc.carry_changed.connect(_on_carry_changed)
+		if not hc.deposited.is_connected(_on_deposited):
+			hc.deposited.connect(_on_deposited)
+		if not hc.state_changed.is_connected(_on_state_changed):
+			hc.state_changed.connect(_on_state_changed)
+	else:
+		_unwire_feedback(hc)
 	_controllers[hc.get_instance_id()] = weakref(hc)
 	var exiting := _forget_controller.bind(hc.get_instance_id())
 	if not hc.tree_exiting.is_connected(exiting):
 		hc.tree_exiting.connect(exiting, CONNECT_ONE_SHOT)
+
+
+func _unwire_feedback(hc: HarvestController) -> void:
+	if hc.carry_changed.is_connected(_on_carry_changed):
+		hc.carry_changed.disconnect(_on_carry_changed)
+	if hc.deposited.is_connected(_on_deposited):
+		hc.deposited.disconnect(_on_deposited)
+	if hc.state_changed.is_connected(_on_state_changed):
+		hc.state_changed.disconnect(_on_state_changed)
 
 
 func is_harvestable_tree(node: Node) -> bool:

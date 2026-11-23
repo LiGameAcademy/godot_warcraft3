@@ -67,7 +67,10 @@ func resolve_smart_target(screen_pos: Vector2, selected: Array) -> SmartTarget:
 			var tree_goal := _tree_registry.get_pos_wc3(cn)
 			if tree_goal == Vector2.INF:
 				tree_goal = ground_goal
-			var s2 := screen_score_tree(cn, screen_pos)
+			var vision: MatchVision = MatchVision.of(self)
+			var s2: float = INF
+			if vision == null or vision.sees_point(vision.local_slot, tree_goal):
+				s2 = screen_score_tree(cn, screen_pos)
 			if s2 < best_score:
 				best_score = s2
 				best = SmartTarget.tree(cn, tree_goal)

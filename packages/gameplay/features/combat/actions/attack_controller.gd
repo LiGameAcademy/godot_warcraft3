@@ -73,7 +73,7 @@ func is_active() -> bool:
 ## 取消
 func cancel(stop_animation: bool = true) -> void:
 	var body: Node3D = _body()
-	if _projectiles != null and body != null:
+	if _projectiles != null and body != null and MatchVision.of(body) == null:
 		_projectiles.cancel_attacker(body)
 	_active = false
 	_mode = Mode.NONE
@@ -184,6 +184,10 @@ func _process(delta: float) -> void:
 	if not _active:
 		return
 	var body: Node3D = _body()
+	if is_instance_valid(_target) and not MatchVision.can_target(body, _target):
+		_dmgpt_left = 0.0
+		_chase_or_strike(0.0)
+		return
 	if body != null and UnitStatusEffects.is_stunned(body):
 		_set_attack_anim(false)
 		return
@@ -352,7 +356,7 @@ func _tick_attack_move(delta: float) -> void:
 		cancel()
 		return
 	if _repath_cd <= 0.0:
-		_path_to_goal()
+		_path_to_goal(true)
 		_repath_cd = 0.5
 
 ## 待命：只打出手射程内，不追击
@@ -380,15 +384,23 @@ func _path_to_target() -> void:
 	if nav == null:
 		return
 	var goal: Vector2 = Wc3Coords.godot_to_wc3_xy(_target.global_position)
-	nav.go_to_wc3(goal)
+	if not _following_path_to(nav, goal):
+		nav.go_to_wc3(goal)
 
 ## 移动到目标位置
-func _path_to_goal() -> void:
+func _path_to_goal(reuse_current: bool = false) -> void:
 	if _goal_wc3 == Vector2.INF or not _ensure_navigator.is_valid():
 		return
 	var nav: UnitNavigator = _ensure_navigator.call(_body()) as UnitNavigator
-	if nav != null:
+	if nav != null and (not reuse_current or not _following_path_to(nav, _goal_wc3)):
 		nav.go_to_wc3(_goal_wc3)
+
+## 已在前往同一终点时沿用路点。导航因阻塞停止或终点变化后仍按原节奏求路。
+func _following_path_to(nav: UnitNavigator, goal: Vector2) -> bool:
+	if not nav.is_moving():
+		return false
+	var waypoints: Array[Vector2] = nav.get_waypoints_wc3()
+	return not waypoints.is_empty() and waypoints.back() == goal
 
 ## 面向目标
 func _face_target() -> void:

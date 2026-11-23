@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://app/match/lan_move_lab.gd" id="1"]
+[ext_resource type="Script" path="res://client/match/lan_move_board.gd" id="2"]
+[ext_resource type="Script" path="res://app/match/lan_round_lifecycle.gd" id="3"]
+
+[node name="LanMoveLab" type="Node"]
+script = ExtResource("1")
+
+[node name="Round" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Simulation" type="SubViewport" parent="."]
+size = Vector2i(64, 64)
+own_world_3d = true
+render_target_update_mode = 0
+
+[node name="Layout" type="VBoxContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Status" type="Label" parent="Layout"]
+text = "Echo Isles LAN · 左键选择，右键执行"
+
+[node name="Ledger" type="Label" parent="Layout"]
+
+[node name="Action" type="OptionButton" parent="Layout"]
+
+[node name="Start" type="Button" parent="Layout"]
+visible = false
+disabled = true
+text = "等待客机加入"
+
+[node name="Restart" type="Button" parent="Layout"]
+visible = false
+text = "交换出生位并发起重开"
+
+[node name="Ready" type="Button" parent="Layout"]
+visible = false
+text = "准备新一局"
+
+[node name="Return" type="Button" parent="Layout"]
+visible = false
+text = "退出联机并返回菜单"
+
+[node name="Board" type="Control" parent="Layout"]
+clip_contents = true
+size_flags_vertical = 3
+script = ExtResource("2")
+
+[connection signal="pressed" from="Layout/Return" to="." method="_on_return_pressed"]

@@ -311,7 +311,7 @@ func ensure_combat_ai(unit: Node3D) -> UnitAI:
 	_configure_unit_ai(ai, unit)
 	ai.set_profile(UnitAI.default_profile_for(unit))
 	_attach_to_camp_if_neutral(unit, ai)
-	ai.captures_home_from_body()
+	_capture_unit_ai_home(ai, unit)
 	return ai
 
 
@@ -347,7 +347,7 @@ func wire_existing() -> void:
 			if c is Node3D:
 				var ai := UnitAI.of(c as Node3D)
 				if ai != null:
-					ai.captures_home_from_body()
+					_capture_unit_ai_home(ai, c as Node3D)
 
 
 func teleport_wc3(unit: Node3D, wc3_xy: Vector2) -> void:
@@ -398,7 +398,21 @@ func _attach_to_camp_if_neutral(unit: Node3D, ai: UnitAI) -> void:
 	if reg == null:
 		return
 	if reg.attach_to_nearest_camp(unit):
-		ai.captures_home_from_body()
+		_capture_unit_ai_home(ai, unit)
+
+
+## Camps whose center lies inside a footprint return to their members' walkable spawn sites.
+func _capture_unit_ai_home(ai: UnitAI, unit: Node3D) -> void:
+	ai.captures_home_from_body()
+	if not ai.uses_leash() or _path_query == null or not _path_query.is_ready():
+		return
+	if _path_query.can_walk_wc3(ai.home_wc3.x, ai.home_wc3.y):
+		return
+	var spawn: Vector2 = Wc3Coords.godot_to_wc3_xy(unit.global_position)
+	var clearance: int = PathAgentProfile.clearance_from_radius(CombatQuery.collision_radius_wc3(unit))
+	var home: Dictionary = _path_query.snap_to_walkable(spawn.x, spawn.y, 12, clearance)
+	if home.get("ok", false):
+		ai.home_wc3 = home["wc3"]
 
 
 func _configure_unit_ai(ai: UnitAI, unit: Node3D) -> void:

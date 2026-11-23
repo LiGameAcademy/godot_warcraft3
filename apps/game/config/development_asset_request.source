@@ -4,7 +4,12 @@
     "Units/Human/Footman/Footman.mdx",
     "Abilities/Weapons/PriestMissile/PriestMissile.mdx",
     "Units/Human/HeroArchMage/HeroArchMage.mdx",
-    "Abilities/Spells/NightElf/Rejuvenation/RejuvenationTarget.mdx"
+    "Abilities/Spells/NightElf/Rejuvenation/RejuvenationTarget.mdx",
+    "Objects/InventoryItems/tomeGreen/tomeGreen.mdx",
+    "Objects/InventoryItems/tomeRed/tomeRed.mdx",
+    "Objects/InventoryItems/tomeBlue/tomeBlue.mdx",
+    "Objects/InventoryItems/tomeBrown/tomeBrown.mdx",
+    "Objects/InventoryItems/tome/tome.mdx"
   ],
   "development_map": {
     "path": "Maps/FrozenThrone/(2)EchoIsles.w3x",

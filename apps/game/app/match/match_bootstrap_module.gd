@@ -5,6 +5,9 @@ extends Node
 ## MeleeBootstrap / MeleeRacePreview 仍为静态规则；本模块协调对局装配。
 ## 不持有 GameDirector 类型。
 
+const EchoIslesOpening = preload("res://app/match/echo_isles_opening.gd")
+const EchoIslesMapRoot = preload("res://app/match/echo_isles_map_root.gd")
+
 var _map_root: MapLoader
 var _map_dir: String = ""
 var _game_hud: Node
@@ -53,6 +56,10 @@ func bootstrap_melee(options: Dictionary) -> Dictionary:
 	var random_start: bool = bool(options.get("random_start_location", true))
 	var spawn_base: bool = bool(options.get("spawn_melee_base", true))
 	var spawn_opponent: bool = bool(options.get("spawn_opponent_base", false))
+
+	var echo_map: EchoIslesMapRoot = _map_root as EchoIslesMapRoot
+	if echo_map != null and echo_map.opening != null:
+		return _bootstrap_echo_isles(echo_map.opening, local_player)
 
 	var race: int = MeleeRacePreview.race_from_string(preview_race)
 	var preview: Dictionary = MeleeRacePreview.preview_dict(race)
@@ -126,11 +133,7 @@ func bootstrap_melee(options: Dictionary) -> Dictionary:
 		)
 
 	out["hall_world"] = hall_world
-	if _rts_camera != null and hall_world != Vector3.ZERO:
-		if _rts_camera.has_method("snap_to"):
-			_rts_camera.call("snap_to", hall_world)
-		if _rts_camera.has_method("focus_on_position"):
-			_rts_camera.call("focus_on_position", hall_world, 0.35)
+	_focus_hall(hall_world)
 
 	if spawn_base and spawn_opponent:
 		spawn_opponent_base(session, slocs, sloc, local_player)
@@ -172,6 +175,69 @@ func _find_sloc_for_owner(slocs: Array[Dictionary], owner_id: int) -> Dictionary
 		if int(s.get("owner", -1)) == owner_id:
 			return s
 	return {}
+
+
+func _bootstrap_echo_isles(opening: EchoIslesOpening, local_player: int) -> Dictionary:
+	var session: GameSession = GameSession.new()
+	session.map_dir = _map_dir
+	session.local_player = local_player
+	# The Echo Isles MVP uses catalog prices, including the first hero.
+	session.game_mode = GameMode.new()
+	TechPresence.bind_session(session)
+	var starts: Array[Dictionary] = opening.resolve_starts(MeleeBootstrap.collect_slocs(_map_dir))
+	var result: Dictionary = {"session": session, "hall_world": Vector3.ZERO, "local_sloc": {}, "ok": false}
+	if starts.size() != 2 or opening.start_owner_for(local_player) < 0:
+		push_error("Echo Isles opening requires two distinct start markers and a valid local slot")
+		return result
+
+	var race: int = MeleeRacePreview.race_from_string("human")
+	var worker_count: int = MeleeRacePreview.default_worker_count(race)
+	var heightfield: Dictionary = _map_root.get_heightfield_dict()
+	var spawned: Array[Dictionary] = []
+	for slot: int in range(starts.size()):
+		var base: Dictionary = MeleeBootstrap.spawn_at_sloc(_map_root, starts[slot], race, slot, heightfield)
+		if not bool(base.get("ok", false)) or int(base.get("spawned", 0)) != worker_count + 1:
+			push_error("Echo Isles opening could not place the complete base for slot %d" % slot)
+			return result
+		spawned.append(base)
+
+	var mode: GameMode = session.ensure_game_mode()
+	for slot: int in range(spawned.size()):
+		var hall_id: String = str(spawned[slot]["town_hall"])
+		session.set_stock(slot, mode.create_starting_stock(worker_count, BuildingCatalog.get_food_made(hall_id)))
+	session.start_marker_owners = Vector2i(opening.start_owner_for(0), opening.start_owner_for(1))
+	var viewport: Viewport = _map_root.get_viewport()
+	var vision: MatchVision = MatchVision.new(_map_root.get_unit_layer(), Wc3Heightfield.from_dict(heightfield), local_player)
+	viewport.set_meta(MatchVision.KEY, vision)
+	_map_root.tree_exiting.connect(func() -> void:
+		if is_instance_valid(viewport) and viewport.has_meta(MatchVision.KEY) and viewport.get_meta(MatchVision.KEY) == vision:
+			viewport.remove_meta(MatchVision.KEY), CONNECT_ONE_SHOT)
+	var scout_marker: Dictionary = starts[local_player].get("position", {})
+	session.scout_position = Vector2(float(scout_marker.get("x", 0.0)), float(scout_marker.get("y", 0.0)))
+
+
+	if _apply_cursor_race.is_valid():
+		_apply_cursor_race.call(session.local_race)
+	if _game_hud != null and _game_hud.has_method("bind_stock"):
+		_game_hud.call("bind_stock", session.local_stock())
+	var hall_world: Vector3 = spawned[local_player]["hall_world"]
+	_focus_hall(hall_world)
+	_set_status("%s · 人族镜像" % _display_name())
+	if OS.get_cmdline_user_args().has("--asset-review"):
+		_spawn_review_units(starts[local_player], local_player)
+	_finish_pathing()
+	print("EI opening: local_slot=%d slot_0_start=%d slot_1_start=%d" % [
+		local_player, session.start_marker_owners.x, session.start_marker_owners.y])
+	return {"session": session, "hall_world": hall_world, "local_sloc": starts[local_player], "ok": true}
+
+
+func _focus_hall(hall_world: Vector3) -> void:
+	if _rts_camera == null or hall_world == Vector3.ZERO:
+		return
+	if _rts_camera.has_method("snap_to"):
+		_rts_camera.call("snap_to", hall_world)
+	if _rts_camera.has_method("focus_on_position"):
+		_rts_camera.call("focus_on_position", hall_world, 0.35)
 
 
 func _finish_pathing() -> void:

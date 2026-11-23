@@ -160,6 +160,9 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	_refresh_aim()
+	var vision: MatchVision = MatchVision.of(self)
+	if vision != null:
+		visible = vision.sees_point(vision.local_slot, Wc3Coords.godot_to_wc3_xy(global_position))
 	var prev: Vector3 = global_position
 	var dist: float = _pos.distance_to(_to)
 	var step: float = _speed_godot * delta
@@ -205,6 +208,9 @@ func _finish() -> void:
 
 
 func _spawn_impact() -> void:
+	var vision: MatchVision = MatchVision.of(self)
+	if vision != null and not vision.sees_point(vision.local_slot, Wc3Coords.godot_to_wc3_xy(global_position)):
+		return
 	if _impact_done or _impact_art.is_empty():
 		return
 	_impact_done = true

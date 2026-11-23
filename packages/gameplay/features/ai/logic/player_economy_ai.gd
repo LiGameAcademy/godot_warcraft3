@@ -9,6 +9,7 @@ var interval := 1.0
 var gold_workers := 3
 var desired_workers := 8
 var develop_army := true
+var tier_one_only: bool = false
 var desired_footmen := 6
 var supply_buffer := 2
 var stock: PlayerStock
@@ -213,7 +214,7 @@ func _develop_army(workers: Array[Node3D]) -> void:
 		return
 	if _try_research(blacksmith, "Rhar"):
 		return
-	if _try_hall_upgrade(workers):
+	if not tier_one_only and _try_hall_upgrade(workers):
 		return
 	if counts.hfoo < desired_footmen:
 		router.issue_train(barracks, "hfoo")
@@ -257,6 +258,8 @@ func _try_research(building: Node3D, upgrade_id: String) -> bool:
 	if uid.is_empty():
 		return false
 	var cur := stock.upgrade_level(uid)
+	if tier_one_only and cur >= 1:
+		return false
 	var next_lv := TechPresence.upgrade_next_level(uid, cur)
 	if next_lv <= 0:
 		return false

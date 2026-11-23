@@ -1,0 +1,179 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://client/match/match_mode_menu.gd" id="1_menu"]
+
+[node name="MatchModeMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.025, 0.035, 0.055, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Options" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Center/Options"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "魔兽争霸 III"
+horizontal_alignment = 1
+
+[node name="Home" type="VBoxContainer" parent="Center/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NewGame" type="Button" parent="Center/Options/Home"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "新游戏"
+
+[node name="Load" type="Button" parent="Center/Options/Home"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+disabled = true
+text = "载入存档（暂未开放）"
+
+[node name="Save" type="Button" parent="Center/Options/Home"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+disabled = true
+text = "保存游戏（暂未开放）"
+
+[node name="Setup" type="VBoxContainer" parent="Center/Options"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Mode" type="OptionButton" parent="Center/Options/Setup"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+selected = 0
+item_count = 2
+popup/item_0/text = "单机游戏 · 对 AI"
+popup/item_0/id = 0
+popup/item_1/text = "联机游戏 · LAN"
+popup/item_1/id = 1
+
+[node name="Map" type="Label" parent="Center/Options/Setup"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "地图    Echo Isles"
+
+[node name="Seats" type="GridContainer" parent="Center/Options/Setup"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 5
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+
+[node name="SeatHeader" type="Label" parent="Center/Options/Setup/Seats"]
+layout_mode = 2
+text = "出生席位"
+
+[node name="RoleHeader" type="Label" parent="Center/Options/Setup/Seats"]
+layout_mode = 2
+text = "玩家"
+
+[node name="RaceHeader" type="Label" parent="Center/Options/Setup/Seats"]
+layout_mode = 2
+text = "种族"
+
+[node name="ColorHeader" type="Label" parent="Center/Options/Setup/Seats"]
+layout_mode = 2
+text = "颜色"
+
+[node name="DifficultyHeader" type="Label" parent="Center/Options/Setup/Seats"]
+layout_mode = 2
+text = "AI 难度"
+
+[node name="Side" type="OptionButton" parent="Center/Options/Setup"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 42)
+layout_mode = 2
+selected = 0
+item_count = 2
+popup/item_0/text = "西侧出生位"
+popup/item_0/id = 0
+popup/item_1/text = "东侧出生位"
+popup/item_1/id = 1
+
+[node name="Play" type="Button" parent="Center/Options/Setup"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 48)
+layout_mode = 2
+text = "开始对局"
+
+[node name="Lan" type="VBoxContainer" parent="Center/Options/Setup"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PortLabel" type="Label" parent="Center/Options/Setup/Lan"]
+layout_mode = 2
+text = "UDP 端口"
+
+[node name="Port" type="LineEdit" parent="Center/Options/Setup/Lan"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "24681"
+max_length = 5
+
+[node name="Host" type="Button" parent="Center/Options/Setup/Lan"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "创建 LAN 房间"
+
+[node name="Address" type="LineEdit" parent="Center/Options/Setup/Lan"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "房主局域网地址，如 192.168.1.10"
+
+[node name="Join" type="Button" parent="Center/Options/Setup/Lan"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "加入 LAN 房间"
+
+[node name="Back" type="Button" parent="Center/Options/Setup"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+text = "返回"
+
+[node name="Status" type="Label" parent="Center/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[connection signal="pressed" from="Center/Options/Setup/Play" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="Center/Options/Home/NewGame" to="." method="_on_new_game_pressed"]
+[connection signal="item_selected" from="Center/Options/Setup/Mode" to="." method="_on_mode_selected"]
+[connection signal="item_selected" from="Center/Options/Setup/Side" to="." method="_on_side_selected"]
+[connection signal="pressed" from="Center/Options/Setup/Lan/Host" to="." method="_on_lan_pressed" binds= [true]]
+[connection signal="pressed" from="Center/Options/Setup/Lan/Join" to="." method="_on_lan_pressed" binds= [false]]
+[connection signal="pressed" from="Center/Options/Setup/Back" to="." method="_on_back_pressed"]

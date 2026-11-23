@@ -16,6 +16,7 @@ const STATE_IDLE := 0
 const STATE_MOVING := 1
 const STATE_BUILDING := 2
 const STATE_CANCELLED := 3
+const BuildApproach = preload("res://packages/gameplay/features/build/logic/build_approach.gd")
 
 const CANCEL_REFUND_RATIO := 0.75
 ## 站在 footprint 外沿外再偏半格（贴着施工，勿站太远）
@@ -191,11 +192,16 @@ func cancel() -> bool:
 	_last_cancelled = _order
 	_state = STATE_CANCELLED
 	set_process(false)
+	var navigator: UnitNavigator = _peasant.get_node_or_null("UnitNavigator") as UnitNavigator if is_instance_valid(_peasant) else null
+	if navigator != null:
+		navigator.stop()
 	_set_work_anim(false)
 	_dispose_owned_site()
 	var cancelled_order: BuildOrder = _order
 	_order = null
 	_joining_site = null
+	_approach_wc3 = Vector2.INF
+	_state = STATE_IDLE
 	state_changed.emit(_state)
 	build_cancelled.emit(cancelled_order)
 	return true
@@ -453,7 +459,7 @@ func _compute_approach(site_wc3: Vector2, building_id: String) -> Vector2:
 	var t := minf(tx, ty)
 	var preferred := site_wc3 + dir * t
 	# 贴着已有建筑时外沿常落在 NO_WALK 上 → 吸附脚印外最近可走格
-	return _snap_approach_walkable(preferred, site_wc3, half + Vector2(margin, margin))
+	return BuildApproach.snap_to_walkable(_pathing, preferred, site_wc3, half + Vector2(margin, margin))
 
 
 ## 发走位；无 Navigator 时仅靠距离判定（可能已在到达半径内）。
@@ -467,41 +473,11 @@ func _go_to_approach() -> void:
 	if nav.go_to_wc3(_approach_wc3):
 		return
 	# 寻路失败：再外扩一圈可走点
-	var alt := _snap_approach_walkable(_approach_wc3, _order.site_wc3 if _order != null else _approach_wc3, Vector2(64, 64))
+	var alt := BuildApproach.snap_to_walkable(_pathing, _approach_wc3,
+		_order.site_wc3 if _order != null else _approach_wc3, Vector2(64, 64))
 	if alt != _approach_wc3:
 		_approach_wc3 = alt
 		nav.go_to_wc3(_approach_wc3)
-
-
-## preferred 不可走或仍在 footprint 内时，螺旋找脚印外可走格。
-func _snap_approach_walkable(preferred: Vector2, site_wc3: Vector2, half_ext: Vector2) -> Vector2:
-	if _pathing == null or not _pathing.is_valid():
-		return preferred
-	var aabb := Rect2(site_wc3 - half_ext, half_ext * 2.0)
-	if _pathing.can_walk_at(preferred.x, preferred.y) and not aabb.has_point(preferred):
-		return preferred
-	var c0 := _pathing.world_to_cell(preferred.x, preferred.y)
-	var best := preferred
-	var best_d2 := INF
-	for r in range(0, 20):
-		var found := false
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if maxi(absi(dx), absi(dy)) != r:
-					continue
-				var center := _pathing.cell_center_wc3(c0.x + dx, c0.y + dy)
-				if not _pathing.can_walk_at(center.x, center.y):
-					continue
-				if aabb.has_point(center):
-					continue
-				var d2 := preferred.distance_squared_to(center)
-				if d2 < best_d2:
-					best_d2 = d2
-					best = center
-					found = true
-		if found:
-			return best
-	return preferred
 
 
 func _arrive_dist(building_id: String) -> float:

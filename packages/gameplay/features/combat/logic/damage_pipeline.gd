@@ -34,7 +34,7 @@ func apply(req: Dictionary) -> Dictionary:
 	if source_kind == "spell":
 		if not CombatQuery.is_valid_spell_aoe_target(attacker, target):
 			return empty
-	elif not CombatQuery.is_valid_attack_target(attacker, target):
+	elif not CombatQuery.is_valid_weapon_impact(attacker, target):
 		return empty
 	if UnitLife.get_life(target) <= 0.0:
 		return empty

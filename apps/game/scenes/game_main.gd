@@ -19,6 +19,8 @@ extends Node3D
 const RESOURCE_END := 0.30
 const MAP_END := 0.85
 const PREPARATION_END := 0.99
+const EchoIslesOpening = preload("res://app/match/echo_isles_opening.gd")
+const EchoIslesMapRoot = preload("res://app/match/echo_isles_map_root.gd")
 
 ## 开局准备总进度（已映射到绝对 0..1）。编排方订此信号推给 Loading View。
 signal preparation_progress(stage: String, progress: float)
@@ -101,6 +103,83 @@ func configure_match(settings: Dictionary) -> void:
 		_facade_director.set(key, settings[key])
 
 
+## Installs the slot mapping separately from the local view and the opponent policy.
+func configure_echo_isles(opening: EchoIslesOpening, local_slot: int, opponent_ai: bool) -> void:
+	_ensure_facade_children()
+	var echo_map: EchoIslesMapRoot = _facade_map as EchoIslesMapRoot
+	if echo_map == null or opening == null or opening.start_owner_for(local_slot) < 0:
+		push_error("GameMain requires an Echo Isles map, opening and valid local slot")
+		return
+	echo_map.opening = opening
+	configure_match({
+		"local_player": local_slot,
+		"preview_race": "human",
+		"random_start_location": false,
+		"spawn_melee_base": true,
+		"spawn_opponent_base": true,
+		"enable_opponent_economy": opponent_ai,
+		"enable_opponent_army": opponent_ai,
+		"view_grid_level": 0,
+		"show_pathing_ground": false,
+		"show_path_debug": false,
+	})
+
+
+func get_echo_isles_opening() -> EchoIslesOpening:
+	_ensure_facade_children()
+	var echo_map: EchoIslesMapRoot = _facade_map as EchoIslesMapRoot
+	return echo_map.opening if echo_map != null else null
+
+
+## Binds the existing command rules to an explicitly authorized LAN seat.
+func create_lan_command_router(slot: int) -> CommandRouter:
+	var router: CommandRouter = CommandRouter.new()
+	router.configure(game_director._path_query_ref(), game_director._crowd_query_ref(),
+		game_director._ensure_navigator, game_director._ensure_harvest_controller,
+		game_director._ensure_build_controller, game_director.get_session(),
+		game_director._find_build_site, game_director._find_build_site_by_node,
+		game_director._ensure_attack_controller, slot)
+	router.production_queue_ready.connect(game_director._wire_train_queue)
+	return router
+
+
+func lan_tree_registry() -> TreeRegistry:
+	return game_director._tree_registry_ref()
+
+
+func lan_ground_item_host() -> Node3D:
+	return game_director._ensure_items_module().ground_host()
+
+
+func cancel_lan_training(building: Node3D, index: int, slot: int) -> bool:
+	return game_director._ensure_production_module().cancel(building, index, slot)
+
+
+func revive_lan_hero(altar: Node3D, type_id: String, slot: int) -> bool:
+	return game_director._ensure_production_module().issue_revive(altar, type_id, slot)
+
+
+func ensure_lan_hero_passives(unit: Node3D) -> void:
+	game_director._ensure_abilities_module().ensure_hero_passives(unit)
+
+
+func cast_lan_hero_skill(unit: Node3D, skill_id: String, goal: Vector2) -> bool:
+	var abilities: AbilitiesModule = game_director._ensure_abilities_module()
+	abilities.ensure_unit(unit)
+	var controller: AbilityCastController = AbilityCastController.ensure_on(unit)
+	return bool(controller.begin_cast(skill_id, goal, abilities.cast_context()).get("ok", false))
+
+
+func buy_lan_item(buyer: Node3D, shop: Node3D, item_id: String, slot: int) -> bool:
+	var service: ShopService = game_director._ensure_items_module().shop_service
+	var stock: PlayerStock = game_director.get_session().stocks[slot]
+	return bool(service.try_buy(buyer, shop, item_id, stock).get("ok", false))
+
+
+func is_lan_move_target_walkable(goal: Vector2) -> bool:
+	return goal.is_finite() and game_director._path_query_ref().can_walk_wc3(goal.x, goal.y)
+
+
 ## 切换玩法 HUD / 血条可见性（loading 遮罩期间应隐藏）。
 func set_gameplay_ui_visible(visible: bool) -> void:
 	_ensure_facade_children()
@@ -121,11 +200,16 @@ func is_session_ready() -> bool:
 ## 冒烟验收：已有 session 且单位层达到可玩门槛。
 func has_playable_match() -> bool:
 	_ensure_facade_children()
-	if _facade_director == null or _facade_director.get_session() == null:
+	if _facade_director == null:
 		return false
+	var session: GameSession = _facade_director.get_session()
+	if session == null:
+		return false
+	if get_echo_isles_opening() != null:
+		return session.stocks.has(0) and session.stocks.has(1)
 	if _facade_map == null:
 		return false
-	var layer := _facade_map.get_unit_layer()
+	var layer: Node = _facade_map.get_unit_layer()
 	return layer != null and layer.get_child_count() >= 12
 
 #endregion
@@ -157,6 +241,13 @@ func _on_session_preparation_progress(stage: String, progress: float) -> void:
 
 
 func _on_director_session_ready() -> void:
+	if get_echo_isles_opening() != null and not has_playable_match():
+		return
+	var vision: MatchVision = MatchVision.of(self)
+	if vision != null:
+		var fog: Node3D = preload("res://client/match/echo_isles_fog.gd").new()
+		add_child(fog)
+		fog.configure(vision, map_root.get_unit_layer(), unit_selector, game_director._ground_items)
 	set_gameplay_ui_visible(true)
 	session_ready.emit()
 

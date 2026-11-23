@@ -40,6 +40,7 @@ func _ready() -> void:
 	check(module.projectile_service != null, "configure 创建 ProjectileService")
 	check(module.damage_pipeline.death == module.death_service, "pipeline.death 指向 DeathService")
 	check(module.projectile_service.pipeline == module.damage_pipeline, "projectile.pipeline 指向 DamagePipeline")
+	_check_released_projectile_endpoints()
 
 	var unit := Node3D.new()
 	unit.name = "FootmanStub"
@@ -67,3 +68,32 @@ func _ready() -> void:
 
 	print("selftest_combat_module: %s (%d checks)" % ["PASS" if failures == 0 else "FAIL", checks])
 	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _check_released_projectile_endpoints() -> void:
+	var flights: ProjectileService = ProjectileService.new()
+	var results: Array[Dictionary] = []
+	flights.projectile_resolved.connect(func(result: Dictionary) -> void: results.append(result))
+	var source: Node3D = Node3D.new()
+	var removed: Node3D = Node3D.new()
+	var survivor: Node3D = Node3D.new()
+	for actor: Node3D in [source, removed, survivor]:
+		add_child(actor)
+	removed.position = Vector3(10, 0, 0)
+	survivor.position = Vector3(12, 0, 0)
+	var first: int = flights.fire_spell(source, removed, {}, 100000.0)
+	var second: int = flights.fire_spell(source, survivor, {}, 100000.0)
+	removed.free()
+	flights.tick(1.0)
+	check(results.size() == 2, "released target retires without blocking the next projectile")
+	if results.size() == 2:
+		check(results[0].id == first and results[0].target == null and results[0].visual_only, "released target resolves visually")
+		check(results[1].id == second and results[1].target == survivor, "following projectile reaches its own target")
+	var third: int = flights.fire_spell(source, survivor, {}, 100000.0)
+	source.free()
+	flights.tick(1.0)
+	flights.tick(1.0)
+	check(results.size() == 3, "released attacker resolves once")
+	if results.size() == 3:
+		check(results[2].id == third and results[2].attacker == null and results[2].visual_only, "released attacker has no damage source")
+	survivor.free()

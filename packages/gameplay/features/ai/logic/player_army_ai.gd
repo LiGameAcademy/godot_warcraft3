@@ -14,6 +14,14 @@ var router: CommandRouter
 var unit_host: Node
 ## 由会话提供可观察敌人；调度器不自行读取隐蔽敌情。
 var observe_enemies: Callable
+## Terrain is supplied only to the computer seat that searches after clearing a base.
+var scout_path: PathQuery
+var _saw_building: bool = false
+var _search_index: int = -1
+var _search_goal: Vector2 = Vector2.INF
+var _best_distance: float = INF
+var _stalled_decisions: int = 0
+var scout_position: Vector2 = Vector2.INF
 ## 地面道具宿主；空则跳过拾取决策。
 var item_service: ItemService
 var launch_count := 4
@@ -63,6 +71,7 @@ func decide() -> void:
 			threat_distance = distance
 		if BuildingCatalog.is_building(CombatQuery.type_id_of(enemy)) and distance < target_distance:
 			target = enemy
+			_saw_building = true
 			target_distance = distance
 	var goal := home + Vector2(320, 0)
 	var aggressive := false
@@ -75,6 +84,10 @@ func decide() -> void:
 	elif target != null and (army.size() >= launch_count or state == State.ATTACK):
 		state = State.ATTACK
 		goal = Wc3Coords.godot_to_wc3_xy(target.global_position)
+		aggressive = true
+	elif scout_position.is_finite() and (army.size() >= launch_count or state == State.ATTACK):
+		state = State.ATTACK
+		goal = _scout_goal(army)
 		aggressive = true
 	else:
 		state = State.ASSEMBLE
@@ -105,6 +118,44 @@ func decide() -> void:
 	var allow_detour := state == State.ASSEMBLE or state == State.RETREAT
 	_consider_pickup(allow_detour)
 	last_status = "%s：%d 单位" % [State.keys()[state], army.size()]
+
+
+## Sweeps terrain columns from the cleared base, advancing on arrival or a stalled leg.
+func _scout_goal(army: Array[Node3D]) -> Vector2:
+	if not _saw_building or scout_path == null or not scout_path.is_ready():
+		return scout_position
+	var goal: Vector2 = _search_goal if _search_goal.is_finite() else scout_position
+	var nearest: float = INF
+	for unit: Node3D in army:
+		nearest = minf(nearest, Wc3Coords.godot_to_wc3_xy(unit.global_position).distance_to(goal))
+	if nearest + 64.0 < _best_distance:
+		_best_distance = nearest
+		_stalled_decisions = 0
+	else:
+		_stalled_decisions += 1
+	if nearest > 420.0 and _stalled_decisions < 30:
+		return goal
+	var terrain: Wc3PathingMap = scout_path.pathing
+	var size: Vector2 = Vector2(terrain.width, terrain.height) * terrain.cell_size
+	var cols: int = maxi(1, ceili(size.x / 1024.0))
+	var rows: int = maxi(1, ceili(size.y / 1024.0))
+	var step: Vector2 = size / Vector2(cols, rows)
+	var start: Vector2i = Vector2i((scout_position - terrain.origin_wc3) / step)
+	# Visit legal cells progressively, including map edges, without reading enemy positions.
+	_search_index = (_search_index + 1) % (rows * cols)
+	@warning_ignore("integer_division")
+	var column: int = _search_index / rows
+	var row: int = _search_index % rows
+	var cx: int = posmod(start.x + (column if start.x < cols / 2.0 else -column), cols)
+	var dy: int = -1 if start.y >= rows / 2.0 else 1
+	var cy: int = posmod(start.y + dy * (row if column % 2 == 0 else rows - 1 - row), rows)
+	var point: Vector2 = terrain.origin_wc3 + (Vector2(cx, cy) + Vector2(0.5, 0.5)) * step
+	var snapped: Dictionary = scout_path.snap_to_walkable(point.x, point.y, 12, 0)
+	_best_distance = INF
+	_stalled_decisions = 0
+	if snapped.get("ok", false):
+		_search_goal = snapped["wc3"]
+	return _search_goal if _search_goal.is_finite() else scout_position
 
 
 func _consider_use() -> void:
@@ -140,7 +191,7 @@ func _consider_pickup(allow_detour: bool = true) -> void:
 		var best: GroundItem = null
 		var best_d2 := INF
 		for ground in item_service.get_ground_items_in_radius(xy, max_r):
-			if ground.claimed or ground.item == null:
+			if ground.claimed or ground.item == null or not MatchVision.can_target(unit, ground):
 				continue
 			if not ItemCatalog.is_ai_pickup_worth(ground.item.type_id):
 				continue
